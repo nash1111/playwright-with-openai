@@ -1,51 +1,51 @@
 # first-browser-use
 
-PlaywrightとOpenAI APIを使って、URLと指示を受け取り、自動的にWebページを探索的に操作するスクリプトです。
+An AI-powered browser automation script using Playwright and OpenAI API that takes a URL and task description, then autonomously explores and interacts with web pages.
 
-## セットアップ
+## Setup
 
-依存パッケージをインストール:
+Install dependencies:
 
 ```bash
 bun install
 ```
 
-`.env`ファイルにOpenAI APIキーを設定:
+Set your OpenAI API key in `.env` file:
 
 ```
 OPENAI_API_KEY=your-api-key-here
 ```
 
-## 使い方
+## Usage
 
 ```bash
-bun index.ts <URL> <タスク>
+bun index.ts <URL> <task>
 ```
 
-### 実行例
+### Examples
 
 ```bash
-# Googleで検索
-bun index.ts https://google.com "TypeScriptについて検索する"
+# Search on Google
+bun index.ts https://google.com "Search for TypeScript"
 
-# ニュースサイトを探索
-bun index.ts https://news.ycombinator.com "トップ記事を3つ確認する"
+# Explore news site
+bun index.ts https://news.ycombinator.com "Check the top 3 articles"
 
-# ドキュメントサイトを探索
-bun index.ts https://bun.sh "ドキュメントページを探してAPIリファレンスを見つける"
+# Explore documentation site
+bun index.ts https://bun.sh "Find the documentation page and locate the API reference"
 ```
 
-## 仕組み
+## How It Works
 
-1. 指定されたURLにアクセス
-2. ページ上の要素（リンク、ボタン、入力フィールド）を取得
-3. OpenAI APIに現在のページ状態とタスクを送信
-4. AIが次に実行すべきアクション（クリック、入力など）を決定
-5. アクションを実行して次のステップへ
-6. タスクが完了するまで繰り返し（最大10ステップ）
+1. Navigate to the specified URL
+2. Extract page elements (links, buttons, input fields)
+3. Send current page state and task to OpenAI API
+4. AI decides the next action (click, input, etc.)
+5. Execute the action and move to next step
+6. Repeat until task is completed (max 10 steps)
 
-## 技術スタック
+## Tech Stack
 
-- [Bun](https://bun.com) - JavaScriptランタイム
-- [Playwright](https://playwright.dev) - ブラウザ自動化
-- [OpenAI API](https://platform.openai.com) - AI判断エンジン
+- [Bun](https://bun.com) - JavaScript runtime
+- [Playwright](https://playwright.dev) - Browser automation
+- [OpenAI API](https://platform.openai.com) - AI decision engine

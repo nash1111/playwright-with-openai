@@ -2,12 +2,12 @@ import { chromium } from "playwright";
 import OpenAI from "openai";
 
 async function main() {
-  // コマンドライン引数を取得
+  // Get command line arguments
   const args = process.argv.slice(2);
 
   if (args.length < 2) {
-    console.error("使い方: bun index.ts <URL> <タスク>");
-    console.error("例: bun index.ts https://example.com 'トップページを探索して主要なリンクを見つける'");
+    console.error("Usage: bun index.ts <URL> <task>");
+    console.error("Example: bun index.ts https://example.com 'Explore the homepage and find main links'");
     process.exit(1);
   }
 
@@ -15,17 +15,17 @@ async function main() {
   const task = args.slice(1).join(" ");
 
   console.log(`URL: ${url}`);
-  console.log(`タスク: ${task}`);
+  console.log(`Task: ${task}`);
   console.log("---\n");
 
-  // OpenAI クライアントを初期化
+  // Initialize OpenAI client
   const openai = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
   });
 
-  // Playwright ブラウザを起動
+  // Launch Playwright browser
   const browser = await chromium.launch({
-    headless: false, // ブラウザを表示して操作を確認できるようにする
+    headless: false, // Show browser to see the automation in action
   });
 
   const context = await browser.newContext({
@@ -34,72 +34,72 @@ async function main() {
   const page = await context.newPage();
 
   try {
-    // 指定されたURLに移動
-    console.log(`${url} にアクセスしています...\n`);
+    // Navigate to the specified URL
+    console.log(`Accessing ${url}...\n`);
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(2000);
 
-    // ページの情報を取得
+    // Get initial page information
     const pageInfo = await getPageInfo(page);
 
-    console.log("=== ページ情報 ===");
-    console.log(`タイトル: ${pageInfo.title}`);
+    console.log("=== Page Information ===");
+    console.log(`Title: ${pageInfo.title}`);
     console.log(`URL: ${pageInfo.url}`);
-    console.log(`リンク数: ${pageInfo.links.length}`);
-    console.log(`ボタン数: ${pageInfo.buttons.length}`);
-    console.log(`入力フィールド数: ${pageInfo.inputs.length}\n`);
+    console.log(`Links: ${pageInfo.links.length}`);
+    console.log(`Buttons: ${pageInfo.buttons.length}`);
+    console.log(`Input fields: ${pageInfo.inputs.length}\n`);
 
-    // AIに次のアクションを聞く
+    // Ask AI for next actions
     let stepCount = 0;
     const maxSteps = 10;
-    const history: string[] = []; // アクション履歴を記録
-    const visitedUrls = new Set<string>(); // 訪問済みURLを記録
+    const history: string[] = []; // Track action history
+    const visitedUrls = new Set<string>(); // Track visited URLs
 
     while (stepCount < maxSteps) {
       stepCount++;
-      console.log(`\n--- ステップ ${stepCount} ---`);
+      console.log(`\n--- Step ${stepCount} ---`);
 
       const currentPageInfo = await getPageInfo(page);
       visitedUrls.add(currentPageInfo.url);
 
       const action = await decideNextAction(openai, task, currentPageInfo, stepCount, history, Array.from(visitedUrls));
 
-      console.log(`次のアクション: ${action.type}`);
-      console.log(`理由: ${action.reason}`);
+      console.log(`Next action: ${action.type}`);
+      console.log(`Reason: ${action.reason}`);
 
       if (action.type === "done") {
-        console.log("\n✓ タスク完了");
-        console.log(`結果: ${action.result}`);
+        console.log("\n✓ Task completed");
+        console.log(`Result: ${action.result}`);
         break;
       }
 
-      // 履歴に追加
-      const actionDescription = `ステップ${stepCount}: ${action.type} (インデックス: ${action.index || 'N/A'}) - ${action.reason}`;
+      // Add to history
+      const actionDescription = `Step ${stepCount}: ${action.type} (index: ${action.index || 'N/A'}) - ${action.reason}`;
       history.push(actionDescription);
 
-      // アクションを実行
+      // Execute the action
       await executeAction(page, action);
       await page.waitForTimeout(1500);
     }
 
     if (stepCount >= maxSteps) {
-      console.log("\n⚠ 最大ステップ数に達しました");
+      console.log("\n⚠ Reached maximum step count");
     }
 
   } catch (error) {
-    console.error("エラーが発生しました:", error);
+    console.error("An error occurred:", error);
   } finally {
     await page.waitForTimeout(3000);
     await browser.close();
   }
 }
 
-// ページの情報を取得
+// Get page information
 async function getPageInfo(page: any) {
   const title = await page.title();
   const url = page.url();
 
-  // クリック可能な要素を取得
+  // Get clickable elements
   const links = await page.evaluate(() => {
     return Array.from(document.querySelectorAll("a")).map((a: HTMLAnchorElement, i: number) => ({
       index: i,
@@ -131,7 +131,7 @@ async function getPageInfo(page: any) {
   return { title, url, links, buttons, inputs };
 }
 
-// 次のアクションをAIに決めさせる
+// Ask AI to decide the next action
 async function decideNextAction(
   openai: OpenAI,
   task: string,
@@ -140,47 +140,47 @@ async function decideNextAction(
   history: string[],
   visitedUrls: string[]
 ) {
-  const prompt = `あなたはブラウザ操作のエージェントです。以下のタスクを実行してください。
+  const prompt = `You are a browser automation agent. Please complete the following task.
 
-タスク: ${task}
+Task: ${task}
 
-現在のステップ: ${stepCount}
+Current step: ${stepCount}
 
-現在のページ情報:
-- タイトル: ${pageInfo.title}
+Current page information:
+- Title: ${pageInfo.title}
 - URL: ${pageInfo.url}
 
-これまでの訪問済みURL:
+Previously visited URLs:
 ${visitedUrls.map((url, i) => `${i + 1}. ${url}`).join("\n")}
 
-これまでのアクション履歴:
-${history.length > 0 ? history.join("\n") : "なし"}
+Action history so far:
+${history.length > 0 ? history.join("\n") : "None"}
 
-利用可能なリンク:
+Available links:
 ${pageInfo.links.map((l: any) => `[${l.index}] ${l.text} (${l.href})`).join("\n")}
 
-利用可能なボタン:
+Available buttons:
 ${pageInfo.buttons.map((b: any) => `[${b.index}] ${b.text}`).join("\n")}
 
-利用可能な入力フィールド:
+Available input fields:
 ${pageInfo.inputs.map((i: any) => `[${i.index}] type=${i.type} name=${i.name} placeholder=${i.placeholder}`).join("\n")}
 
-重要:
-- 同じリンクを繰り返しクリックしないでください
-- 訪問済みURLに移動するリンクは避けてください
-- タスクを達成するために、まだ訪問していない新しいページを探索してください
+Important:
+- Do not click the same link repeatedly
+- Avoid navigating to already visited URLs
+- Explore new pages that haven't been visited yet to achieve the task
 
-次に実行すべきアクションを以下のJSON形式で返してください:
+Return the next action to execute in the following JSON format:
 
 {
   "type": "click_link" | "click_button" | "input" | "done",
   "index": 0,
-  "value": "入力する値（inputの場合のみ）",
-  "reason": "このアクションを選んだ理由",
-  "result": "タスクが完了した場合の結果（doneの場合のみ）"
+  "value": "value to input (only for input type)",
+  "reason": "reason for choosing this action",
+  "result": "result when task is completed (only for done type)"
 }
 
-JSONのみを返してください。`;
+Return only JSON.`;
 
   const response = await openai.chat.completions.create({
     model: "gpt-4o-mini",
@@ -198,31 +198,31 @@ JSONのみを返してください。`;
   return JSON.parse(jsonMatch[0]);
 }
 
-// アクションを実行
+// Execute the action
 async function executeAction(page: any, action: any) {
   try {
     if (action.type === "click_link") {
       const links = await page.$$("a");
       if (links[action.index]) {
-        console.log(`リンクをクリック: インデックス ${action.index}`);
+        console.log(`Clicking link: index ${action.index}`);
         await links[action.index].click();
         await page.waitForLoadState("domcontentloaded");
       }
     } else if (action.type === "click_button") {
       const buttons = await page.$$("button");
       if (buttons[action.index]) {
-        console.log(`ボタンをクリック: インデックス ${action.index}`);
+        console.log(`Clicking button: index ${action.index}`);
         await buttons[action.index].click();
       }
     } else if (action.type === "input") {
       const inputs = await page.$$("input, textarea");
       if (inputs[action.index]) {
-        console.log(`入力: インデックス ${action.index}, 値: ${action.value}`);
+        console.log(`Inputting: index ${action.index}, value: ${action.value}`);
         await inputs[action.index].fill(action.value);
       }
     }
   } catch (error) {
-    console.error(`アクション実行エラー:`, error);
+    console.error(`Action execution error:`, error);
   }
 }
 
