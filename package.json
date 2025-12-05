@@ -1,0 +1,19 @@
+{
+  "name": "first-browser-use",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@langchain/community": "^1.0.6",
+    "@langchain/openai": "^1.1.3",
+    "langchain": "^1.1.3",
+    "openai": "^6.10.0",
+    "playwright": "^1.57.0"
+  }
+}
